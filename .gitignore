@@ -1,0 +1,13 @@
+/target/
+/dist/
+/artifacts/
+/.local/
+/config.local.toml
+/.env
+__pycache__/
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+*.key
+*.pfx
+*.p12

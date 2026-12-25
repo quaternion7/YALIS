@@ -1,0 +1,31 @@
+[workspace]
+members = ["crates/yalis-build-info", "crates/yalis-core", "crates/yalis-wire", "crates/yalis-transport", "crates/yalis-runtime", "crates/yalis-linux-input", "crates/yalis-windows-input", "crates/yalis-windows-session", "crates/yalis-service", "crates/yalis-desktop", "crates/yalis-android", "tools/windows-probe", "tools/x11-tray-probe", "tools/audio-proof", "crates/yalis-audio"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# Keep the isolated proof's sinc DSP realistic in development and test builds.
+# This does not change optimization of the normal input applications.
+[profile.dev.package.yalis-audio-proof]
+opt-level = 2
+
+[profile.dev.package.rubato]
+opt-level = 2
+
+[profile.dev.package.yalis-audio]
+opt-level = 2

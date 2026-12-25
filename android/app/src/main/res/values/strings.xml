@@ -1,0 +1,4 @@
+<resources>
+    <string name="multi_device_host">Multi-device host</string>
+    <string name="keep_screen_awake">Keep screen awake while connected</string>
+</resources>

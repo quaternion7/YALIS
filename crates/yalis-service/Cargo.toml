@@ -1,0 +1,35 @@
+[package]
+name = "yalis-service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+yalis-core = { path = "../yalis-core" }
+yalis-wire = { path = "../yalis-wire" }
+yalis-transport = { path = "../yalis-transport" }
+yalis-runtime = { path = "../yalis-runtime" }
+yalis-windows-input = { path = "../yalis-windows-input" }
+tokio = { version = "1.48", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "net", "process", "signal"] }
+getrandom = "0.4.3"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "1.1.6"
+atomic-write-file = "0.3.1"
+base64 = "0.22.1"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "crypto"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading", "Win32_System_Services", "Win32_System_RemoteDesktop", "Win32_UI_Shell", "Win32_System_Com", "Win32_Security", "Win32_Security_Authorization"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { version = "1", features = ["process"] }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = "warn"

@@ -1,0 +1,28 @@
+[package]
+name = "yalis-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+yalis-core = { path = "../yalis-core" }
+yalis-runtime = { path = "../yalis-runtime" }
+yalis-wire = { path = "../yalis-wire" }
+yalis-transport = { path = "../yalis-transport" }
+tokio = { version = "1.48", features = ["rt", "macros", "time", "sync", "net"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "crypto"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+base64 = "0.22.1"
+atomic-write-file = "0.3.1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+
+[lints.clippy]
+all = "warn"

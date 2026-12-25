@@ -1,0 +1,31 @@
+name: Source checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Scan the proposed tree
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum -c
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks dir --redact --no-banner "$GITHUB_WORKSPACE"
+      - name: Check Rust code, synthetic inputs and packaging
+        run: |
+          docker build -t yalis-builder packaging/linux
+          docker run --rm -e CARGO_BUILD_JOBS=2 -e HOME=/tmp -e CARGO_TARGET_DIR=/tmp/target \
+            -v "$PWD:/src:ro" yalis-builder sh -ec '
+            cargo fmt --all --check
+            cargo clippy --workspace --all-targets --locked --features yalis-desktop/wayland-ui
+            cargo test --locked --features yalis-desktop/wayland-ui -p yalis-desktop -p yalis-linux-input -p yalis-service -p yalis-core -p yalis-wire -p yalis-transport -p yalis-audio -p yalis-runtime -- --test-threads=1
+            python3 -m unittest discover -s tools/tests'

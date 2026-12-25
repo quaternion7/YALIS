@@ -1,0 +1,117 @@
+name: Desktop release candidate
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  YALIS_UPDATE_ORIGIN: ${{ vars.YALIS_UPDATE_ORIGIN }}
+  YALIS_UPDATE_PUBLIC_KEY: ${{ vars.YALIS_UPDATE_PUBLIC_KEY }}
+
+jobs:
+  validate:
+    if: github.ref_type == 'tag' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a matching release channel and an Ed25519 public key
+        shell: python
+        run: |
+          import base64
+          import os
+
+          if os.environ["YALIS_UPDATE_ORIGIN"] != "https://github.com/" + os.environ["GITHUB_REPOSITORY"]:
+              raise SystemExit("Set YALIS_UPDATE_ORIGIN to the canonical repository URL")
+          key = base64.b64decode(os.environ["YALIS_UPDATE_PUBLIC_KEY"], validate=True)
+          if len(key) != 42 or key[:2] != b"Ed":
+              raise SystemExit("Set YALIS_UPDATE_PUBLIC_KEY to the Ed25519 public line")
+
+  linux:
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Build Debian 12 desktop binaries
+        run: |
+          docker build -t yalis-builder packaging/linux
+          mkdir -p dist/linux
+          docker run --rm -e HOME=/tmp -e CARGO_TARGET_DIR=/tmp/target \
+            -e YALIS_UPDATE_ORIGIN -e YALIS_UPDATE_PUBLIC_KEY \
+            -v "$PWD:/src:ro" -v "$PWD/dist/linux:/bundle" yalis-builder sh -ec '
+            git config --global --add safe.directory /src
+            python3 tools/package.py linux --build --output /bundle'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-linux
+          path: dist/linux
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    needs: validate
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Build Windows desktop binaries
+        shell: pwsh
+        env:
+          CMAKE_GENERATOR: MinGW Makefiles
+        run: |
+          $version = (Select-String -Path rust-toolchain.toml -Pattern '^channel = "([^"]+)"').Matches.Groups[1].Value
+          $env:RUSTUP_TOOLCHAIN = "$version-x86_64-pc-windows-gnu"
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Command gcc, mingw32-make
+          python tools/package.py windows --build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-windows
+          path: dist/windows
+          if-no-files-found: error
+          retention-days: 7
+
+  candidate:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: native-linux
+          path: dist/native/linux
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: native-windows
+          path: dist/native/windows
+      - name: Assemble and rehearse signature verification
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          docker build -t yalis-builder packaging/linux
+          docker run --rm -e HOME=/tmp -e RELEASE_TAG -v "$PWD:/src:ro" \
+            -v "$PWD/dist:/src/dist" yalis-builder sh -ec '
+            git config --global --add safe.directory /src
+            python3 tools/release.py prepare dist/native dist/candidate --tag "$RELEASE_TAG"
+            minisign -GW -p dist/rehearsal.pub -s /tmp/rehearsal.key
+            minisign -S -s /tmp/rehearsal.key -m dist/candidate/release.json
+            python3 tools/release.py verify dist/candidate --tag "$RELEASE_TAG" \
+              --revision "$(git rev-parse HEAD)" --public-key dist/rehearsal.pub
+            mv dist/candidate/release.json.minisig dist/rehearsal.minisig'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-candidate
+          path: |
+            dist/candidate/
+            dist/rehearsal.pub
+            dist/rehearsal.minisig
+          if-no-files-found: error
+          retention-days: 14

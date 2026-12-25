@@ -1,0 +1,15 @@
+[package]
+name = "yalis-audio-proof"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+yalis-audio = { path = "../../crates/yalis-audio" }
+getrandom = "0.3"
+tokio = { version = "1.48", features = ["rt-multi-thread", "macros", "time"] }
+serde_json = "1"
+
+[lints]
+workspace = true

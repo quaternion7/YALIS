@@ -1,0 +1,14 @@
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://jitpack.io'; content { includeGroupByRegex 'com.github.MuntashirAkon.*' } }
+    }
+}
+rootProject.name = 'YalisAndroid'
+include ':app'
+// Explicit opt-in: ordinary YALIS builds do not build or package proof apps.
+if (providers.gradleProperty('yalisEdgeProof').orNull == 'true') include ':edge-proof'
+if (providers.gradleProperty('yalisAudioProof').orNull == 'true') include ':audio-proof'

@@ -1,0 +1,28 @@
+[package]
+name = "yalis-linux-input"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+yalis-build-info = { path = "../yalis-build-info" }
+yalis-core = { path = "../yalis-core" }
+yalis-wire = { path = "../yalis-wire" }
+yalis-runtime = { path = "../yalis-runtime" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "=0.13.2"
+input-linux = "=0.7.1"
+rustix = { version = "1", features = ["fs", "event", "process", "time"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+base64 = "0.22.1"
+yalis-service = { path = "../yalis-service" }
+tokio = { version = "1.48", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "net", "process"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "crypto"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+yalis-transport = { path = "../yalis-transport" }
