@@ -55,6 +55,17 @@ runners and assembles the candidate on Debian 12. It has read-only repository
 permissions. A disposable key tests verification. The review artifact contains
 the unsigned candidate and separate rehearsal files for 14 days.
 
+### Retry packaging
+
+If a tag push built both native bundles but the packaging checks failed, review
+the failure first. For a fix confined to the packaging driver, run **Desktop
+release candidate** on `main` with the original failed run ID in `resume_run`.
+The job checks the tag against the original commit and runs the current
+`tools/release.py` against that clean checkout and its two native bundles.
+The installer sources, dependency graph and app binaries come from the original
+tag. Record both runs in the release notes. If the application or installer
+needs a change, build from a new version tag instead.
+
 ### Publish a release
 
 1. Review the tagged commit, the build logs and the packaged installers.

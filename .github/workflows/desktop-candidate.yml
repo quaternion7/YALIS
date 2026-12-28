@@ -3,6 +3,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      resume_run:
+        description: "Optional failed tag push run ID. Dispatch from main to repackage its unchanged binaries."
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -13,7 +18,10 @@ env:
 
 jobs:
   validate:
-    if: github.ref_type == 'tag' && github.event.repository.private == false
+    if: >-
+      github.event.repository.private == false &&
+      ((github.ref_type == 'tag' && !inputs.resume_run) ||
+       (github.ref == 'refs/heads/main' && inputs.resume_run != ''))
     runs-on: ubuntu-24.04
     steps:
       - name: Require a matching release channel and an Ed25519 public key
@@ -30,6 +38,7 @@ jobs:
 
   linux:
     needs: validate
+    if: ${{ !inputs.resume_run }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -53,6 +62,7 @@ jobs:
 
   windows:
     needs: validate
+    if: ${{ !inputs.resume_run }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -77,33 +87,66 @@ jobs:
           retention-days: 7
 
   candidate:
-    needs: [linux, windows]
+    needs: [validate, linux, windows]
+    if: >-
+      !cancelled() && needs.validate.result == 'success' &&
+      (inputs.resume_run != '' || (needs.linux.result == 'success' && needs.windows.result == 'success'))
+    permissions:
+      actions: read
+      contents: read
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Pin the packaging driver and check package rules
+        run: |
+          python3 -B -m unittest discover -s tools/tests
+          cp tools/release.py "$RUNNER_TEMP/release.py"
+      - name: Verify original build and restore its exact source
+        if: inputs.resume_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.resume_run }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .event == "push" and .conclusion == "failure" and
+            .head_repository.full_name == $repo and
+            .path == ".github/workflows/desktop-candidate.yml"
+          ' <<< "$run"
+          tag=$(jq -r .head_branch <<< "$run")
+          [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(jq -r .head_sha <<< "$run")"
+          git checkout --detach "refs/tags/$tag"
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: native-linux
+          github-token: ${{ inputs.resume_run && github.token || '' }}
+          run-id: ${{ inputs.resume_run || github.run_id }}
           path: dist/native/linux
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: native-windows
+          github-token: ${{ inputs.resume_run && github.token || '' }}
+          run-id: ${{ inputs.resume_run || github.run_id }}
           path: dist/native/windows
       - name: Assemble and rehearse signature verification
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           docker build -t yalis-builder packaging/linux
-          docker run --rm -e HOME=/tmp -e RELEASE_TAG -v "$PWD:/src:ro" \
+          docker run --rm -e HOME=/tmp -e RELEASE_TAG -e PYTHONPATH=/src/tools -v "$PWD:/src:ro" \
+            -v "$RUNNER_TEMP/release.py:/release.py:ro" \
             -v "$PWD/dist:/src/dist" yalis-builder sh -ec '
             git config --global --add safe.directory /src
-            python3 tools/release.py prepare dist/native dist/candidate --tag "$RELEASE_TAG"
+            python3 /release.py prepare dist/native dist/candidate --tag "$RELEASE_TAG"
             minisign -GW -p dist/rehearsal.pub -s /tmp/rehearsal.key
             minisign -S -s /tmp/rehearsal.key -m dist/candidate/release.json
-            python3 tools/release.py verify dist/candidate --tag "$RELEASE_TAG" \
+            python3 /release.py verify dist/candidate --tag "$RELEASE_TAG" \
               --revision "$(git rev-parse HEAD)" --public-key dist/rehearsal.pub
             mv dist/candidate/release.json.minisig dist/rehearsal.minisig'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
