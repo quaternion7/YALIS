@@ -1,47 +1,115 @@
 # Desktop installation
 
-Download the Windows x64 installer or Linux x86-64 archive from the
-[Downloads section](../README.md#downloads). Install the same version on both computers.
+Use the same YALIS version on two computers on a trusted LAN.
+
+| Computer | Choose this role | What it does |
+| --- | --- | --- |
+| Has the keyboard and mouse | **Host** | Sends input to the selected client |
+| Receives keyboard and mouse input | **Client** | Uses the host’s input |
+
+The most tested combination is **Windows host → Linux X11 client**.
+For existing installations, see [updates](#updates-on-this-computer) or [migration](#existing-development-installations).
+
+## Get the right package
+
+1. Open the [latest stable release](https://github.com/quaternion7/YALIS/releases/latest).
+2. Download **one** package per computer, plus `release.json` and `release.json.minisig` from that same release.
+3. [Verify the download](#verify-the-download), then follow [Windows](#windows) or [Linux](#linux).
+4. [Pair the two computers](#pair-two-computers) and check switching.
+
+| System | Package (v0.1.0 example) |
+| --- | --- |
+| Windows 10 or later, x64 | `YALIS-0.1.0-windows-x86_64-setup.exe` |
+| Linux x86-64, glibc 2.36+, systemd user session | `YALIS-0.1.0-linux-x86_64.tar.gz` |
+
+For newer releases, substitute the downloaded version in the examples.
+GitHub’s **Source code** archives, notices and software inventories are not installers.
+
+> **Using an assistant?** Give it this guide, the OS and the role of each computer.
+> Keep admin prompts and trust decisions with the user. Never send private keys,
+> passwords or configuration folders. Stop on a verification error or an existing installation conflict.
+
+## Verify the download
+
+Run these commands in the download folder. Use [Minisign](https://jedisct1.github.io/minisign/)
+and the YALIS public key below. Keep a trusted copy of the key for future checks.
+
+```sh
+minisign -V -P RWTF49Nkfdf/rZ5jdFPsop/WBKJNa5NyMkJmxL8WWwihg3ZC0y9nTD3A -m release.json -x release.json.minisig
+```
+
+Continue only if the signature verifies and the version matches the release you chose.
+Find the **exact package filename** in `release.json` under `platforms` → `windows` or `linux` → `files`.
+Compare its `sha256` and `size` (bytes) with the results below. Both must match.
+
+**Windows · PowerShell**
+
+```powershell
+$file = 'YALIS-0.1.0-windows-x86_64-setup.exe'
+(Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+(Get-Item -LiteralPath $file).Length
+```
+
+**Linux · Terminal**
+
+```sh
+file=YALIS-0.1.0-linux-x86_64.tar.gz
+sha256sum "$file"
+wc -c < "$file"
+```
 
 ## Windows
 
-Run the setup executable, approve elevation, then open **YALIS** from Start.
-Setup installs the tray, service, and audio worker under Program Files. The
-service starts in manual startup mode. Its two inbound UDP firewall rules
-apply to the Private profile and local subnet. Choose **Start with the system**
-and **Connect automatically** in the app.
+1. Run the verified `-setup.exe` and approve elevation. Version 0.1.0 has no Authenticode signature.
+2. Open **YALIS** from Start. Setup installs the tray, service and audio worker under Program Files.
+3. Check that both computers are on the same trusted LAN. Setup allows inbound UDP only on the **Private** profile from the local subnet.
+4. Continue to [pairing](#pair-two-computers).
 
-Run a newer setup to upgrade. Running the same setup reinstalls its payload.
-To switch back to the previous installed package, run the setup executable
-with `/ROLLBACK`. Setup also accepts `/S` for unattended installation.
-Use **Settings → Apps → YALIS → Uninstall** to remove it. Identity and peer
-settings stay in the system's ProgramData YALIS directory. User preferences
-stay in LocalAppData.
+The service starts in manual mode. Setup also supports `/S` for unattended installation.
+
+| Action | How |
+| --- | --- |
+| Upgrade or repair | Run a newer installer or rerun the same version. |
+| Roll back | Run the installer with `/ROLLBACK` if a previous package is available. |
+| Uninstall | **Settings → Apps → YALIS → Uninstall** |
+
+Uninstall keeps identity and peers in `%ProgramData%\YALIS` and user preferences in `%LocalAppData%\YALIS`.
 
 ## Linux
 
-Use an x86-64 desktop with a systemd user session and glibc 2.36 or later.
-The same archive runs on X11 and on KDE Plasma Wayland.
-The tray needs GTK 3, X11/XKB, EGL/OpenGL and an XEmbed tray or Plasma's
-XEmbed bridge for its panel icon.
+**KDE Plasma Wayland** is experimental. Keep XWayland enabled.
 
-**Plasma Wayland is experimental.** Leave XWayland enabled for the tray,
-selector and clipboard. The settings window can run natively. While connected,
-YALIS loads a temporary KWin script for edge detection and to identify the
-focused window during paste. If the window cannot be verified, automatic
-paste is cancelled. KWin applies sensitivity and flat acceleration to the
-YALIS virtual mouse. Other Wayland desktops are unverified.
+1. In your desktop session, check `getconf GNU_LIBC_VERSION` (2.36+) and `systemctl --user show-environment >/dev/null` (exit code 0).
+2. Check [input permissions](#linux-input-permissions) for either role.
+3. From the download folder, run setup as your desktop user, **without sudo**.
 
-Optional desktop audio uses `libpulse`, `pactl` and `parec`
-(`pulseaudio-utils` on Debian). Switch and connection sounds use libcanberra.
-For PulseAudio or PipeWire's PulseAudio server, install `libcanberra-pulse`
-on Debian. On Debian 12 the
-runtime packages include `libgtk-3-0`, `libxkbcommon-x11-0`, `libxcursor1`,
+```sh
+tar -xzf YALIS-0.1.0-linux-x86_64.tar.gz
+cd YALIS-0.1.0-linux-x86_64
+./setup
+```
+
+4. Expect **YALIS installed**. For a **Linux host** only, [select the physical inputs](#linux-host-inputs).
+5. Open **YALIS** from the applications menu and [pair the computers](#pair-two-computers).
+
+<details>
+<summary>Linux desktop requirements and optional audio packages</summary>
+
+
+- **X11** — GTK 3, X11/XKB, EGL/OpenGL and an XEmbed tray for the panel icon.
+- **KDE Plasma Wayland (experimental)** — Keep XWayland and Plasma’s XEmbed bridge enabled. The settings window can run natively. The tray, selector and clipboard use XWayland.
+- **Plasma edges and paste** — A temporary KWin script detects edges and checks the focused window. Automatic paste stops if the window cannot be verified. KWin applies sensitivity and flat acceleration to the virtual mouse. Other Wayland desktops are unverified.
+- **Optional desktop audio** — `libpulse`, `pactl` and `parec` (Debian tools package: `pulseaudio-utils`).
+- **Event sounds** — libcanberra. For PulseAudio or PipeWire’s PulseAudio server on Debian, use `libcanberra-pulse`.
+
+Debian 12 runtime packages include `libgtk-3-0`, `libxkbcommon-x11-0`, `libxcursor1`,
 `libegl1`, `libgl1`, a graphics driver, `libasound2`, `libpulse0` and `libudev1`.
 
-Extract the archive and run `./setup` in the extracted folder as your desktop
-user. Open **YALIS** from the applications menu. Setup starts the user service.
-You can subsequently start it from the app when login startup is disabled.
+</details>
+
+<details>
+<summary>Linux upgrade, rollback and removal</summary>
+
 
 | Action | Command |
 | --- | --- |
@@ -53,10 +121,16 @@ Setup keeps the current build and one previous build. It preserves user-unit
 startup choices and keeps identity, peer settings and desktop preferences in
 `$XDG_CONFIG_HOME/yalis` (normally `~/.config/yalis`), including on uninstall.
 
+</details>
+
 ### Linux input permissions
 
-Both roles open `/dev/uinput` for reading and writing as the
-desktop user. Check `test -r /dev/uinput && test -w /dev/uinput` in that login.
+Run this as the desktop user. If it prints **Ready**, continue with setup.
+
+```sh
+test -r /dev/uinput && test -w /dev/uinput && echo Ready
+```
+
 If the node is missing, ask the administrator to enable the kernel's uinput
 module. On systemd-logind desktops with active-seat ACLs, an administrator can
 use a device-specific rule in `/etc/udev/rules.d/70-yalis-uinput.rules`:
@@ -100,19 +174,36 @@ editing the list. If needed, stop `yalis.service` from an independent control
 path with `systemctl --user stop yalis.service`. Closing the window leaves the
 service running.
 
+## Pair two computers
+
+1. Open YALIS on both computers. Click **Start service** if shown.
+2. Choose **Host** on the computer with the keyboard and mouse and **Client** on the other.
+3. **Host → Client** — Select **My connection details → Copy details** on the host. Send the block through a trusted channel. Select **Peer connection details → Paste details** on the client.
+4. **Client → Host** — Copy the client’s details and paste them on the host. You can also enter the name, IP and port, and public certificate manually.
+5. On each screen, compare the pasted public key with **Show public certificate** on the other computer. Only if both match, select **Trust peer and connect** on each computer.
+6. Check **Devices**. Both computers should be online. Tap **F12** to move input to the client, then again to return. **Input here** follows the active device.
+
+**Optional** — In Settings, choose **Start with the system** and **Connect automatically** independently.
+Closing the window leaves the tray running. **Quit** disconnects sharing.
+See [desktop controls](DESKTOP.md) for more devices, audio and shortcuts.
+
+### If it does not connect
+
+| Symptom | Check |
+| --- | --- |
+| Service unavailable | Click **Start service**. On Linux, check `systemctl --user status yalis.service`. |
+| Peer stays offline | Confirm opposite roles, current LAN IPs and ports, and the correct peer certificate on both sides. Check the Windows firewall profile and guest Wi-Fi isolation. |
+| Linux input fails | Recheck `/dev/uinput` in the active login. A Linux host also needs readable devices in `host-inputs`. |
+| Windows client cannot use the host mic | Set up a [compatible virtual audio cable](DESKTOP.md#windows-client-microphone). |
+
 ## Updates on this computer
 
-Open **Settings → Updates** to check manually or change automatic
-checks. Each desktop saves its own choice. Builds configured for a release
-channel enable checks by default. The available-update reminder shows the
-installed and offered versions, download size and release notes.
+Open **Settings → Updates** on each computer.
 
-**Download update** fetches and verifies the signed release's package while
-sharing continues. **Install and restart** is a separate decision. Setup
-briefly pauses sharing and audio, replaces the desktop and its helpers together,
-and reopens YALIS. **Later** at either prompt keeps the current version running.
-Opening the window again brings back the reminder. Windows asks for elevation
-when applying the update. Manual rollback uses the platform instructions above.
+- **Check for updates automatically** is on by default in official builds. Each computer saves its own choice.
+- **Download update** verifies the signed release and downloaded package while sharing continues.
+- **Install and restart** briefly pauses input and audio. Windows asks for elevation. YALIS reopens after installation.
+- **Later** keeps the current version running. Open the window again to see the reminder.
 
 ## Existing development installations
 
@@ -132,4 +223,4 @@ trusted peer and restore the desired startup choices before reconnecting.
 Keep key material local. A failed migration should be recovered from the
 original installation and its matching state.
 
-See [first connection](DESKTOP.md#first-connection) for pairing.
+After migration, confirm the saved peers in **Devices** before adding any new ones.
