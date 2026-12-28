@@ -46,8 +46,8 @@ def provenance(tag):
 COMPATIBILITY = {"linux": "x86-64 Linux, glibc 2.36, X11 or experimental Plasma Wayland with XWayland",
                  "windows": "x64 Windows 10 or later"}
 SYSTEM_DLLS = set("""
-    advapi32 bcrypt bcryptprimitives combase dwmapi gdi32 imm32 kernel32 mmdevapi ntdll ole32
-    oleaut32 opengl32 shell32 user32 uxtheme winmm ws2_32
+    advapi32 bcrypt bcryptprimitives cfgmgr32 combase comctl32 dwmapi gdi32 imm32 kernel32
+    mmdevapi ntdll ole32 oleaut32 opengl32 shell32 shlwapi user32 uxtheme winmm ws2_32
 """.split())
 
 
@@ -58,9 +58,10 @@ def check_native(bundle, platform):
         if platform == "windows":
             check("file format pei-x86-64" in output, f"Unexpected Windows architecture: {name}")
             dlls = re.findall(r"DLL Name: (.+)", output.lower(), re.I)
-            check(dlls and all(n.removesuffix(".dll") in SYSTEM_DLLS or
-                               n.startswith(("api-ms-win-", "ext-ms-win-")) for n in dlls),
-                  f"Review native DLL dependencies for {name}: {dlls}")
+            check(dlls, f"Missing Windows import table for {name}")
+            unknown = sorted({n for n in dlls if not n.startswith(("api-ms-win-", "ext-ms-win-"))
+                              and n.removesuffix(".dll") not in SYSTEM_DLLS})
+            check(not unknown, f"Review native DLL dependencies for {name}: {unknown}")
         else:
             check("file format elf64-x86-64" in output, f"Unexpected Linux architecture: {name}")
             versions = [tuple(map(int, v.split("."))) for v in re.findall(r"GLIBC_([0-9.]+)", output)]

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import package
-from release import RUNTIMES, assemble, contents
+from release import RUNTIMES, assemble, check_native, contents
 
 
 class DesktopFeatures(unittest.TestCase):
@@ -28,6 +28,17 @@ class DesktopFeatures(unittest.TestCase):
                         self.assertEqual(command[command.index("--features") + 1], "yalis-desktop/wayland-ui")
                     else:
                         self.assertNotIn("--features", command)
+
+
+class WindowsImports(unittest.TestCase):
+    def test_desktop_system_imports(self):
+        table = ("file format pei-x86-64\nDLL Name: CFGMGR32.dll\nDLL Name: comctl32.dll\n"
+                 "DLL Name: SHLWAPI.DLL\nDLL Name: api-ms-win-core-synch-l1-2-0.dll\n")
+        with patch("release.subprocess.check_output", return_value=table):
+            check_native(Path("bundle"), "windows")
+        with patch("release.subprocess.check_output", return_value=table + "DLL Name: other.dll\n"):
+            with self.assertRaisesRegex(ValueError, r"dependencies for yalis\.exe: \['other\.dll'\]"):
+                check_native(Path("bundle"), "windows")
 
 
 class LinuxArchive(unittest.TestCase):
