@@ -58,11 +58,13 @@ virtual audio endpoint only to receive the host microphone. See the
 
 ## Downloads
 
-Look for the x86-64 Windows installer or Linux archive on
-[GitHub Releases](https://github.com/quaternion7/YALIS/releases). Until the first
-signed release is available, [build from source](docs/BUILD.md). On Linux, extract
-the archive and run `./setup` as your desktop user. Check
-[input permissions](docs/INSTALL.md#linux-input-permissions) before connecting.
+[Download the latest release](https://github.com/quaternion7/YALIS/releases/latest)
+and follow the verification instructions in the release notes.
+
+- **Windows x64** · Run the `-setup.exe` installer and open YALIS from Start.
+- **Linux x86-64** · Extract the `.tar.gz` archive and run `./setup` as your
+  desktop user. Check [input permissions](docs/INSTALL.md#linux-input-permissions)
+  before connecting.
 
 Official desktop builds check for updates when you open the app, at most once
 a day. You can turn checks off in Settings. YALIS asks before downloading and

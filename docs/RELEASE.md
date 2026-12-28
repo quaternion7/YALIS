@@ -97,6 +97,19 @@ these mappings, embedded assets and native components when updating dependencies
 
 ## Desktop update channel
 
+The official Windows and Linux builds use this Minisign Ed25519 public key
+from v0.1.0 onward. The key ID is `ADFFD77D64D3E3C5`.
+
+```text
+RWTF49Nkfdf/rZ5jdFPsop/WBKJNa5NyMkJmxL8WWwihg3ZC0y9nTD3A
+```
+
+To check an installer manually, keep an independently trusted copy of the
+public key. Download the manifest and signature from the same release. Run
+`minisign -V -P "$PUBLIC_KEY" -m release.json -x release.json.minisig` with
+the base64 line as `PUBLIC_KEY`. After successful verification, compare the
+installer size and SHA-256 with its entry in the signed manifest.
+
 The candidate workflow reads these two GitHub repository variables. For a
 local build, set both in the native build environment before packaging. With Docker,
 pass both through with `-e YALIS_UPDATE_ORIGIN -e YALIS_UPDATE_PUBLIC_KEY`.
